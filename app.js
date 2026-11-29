@@ -118,8 +118,8 @@ function strengthBlock(rows) {
   if (!rows.length) return '<p class="note">Ende s\'ka të dhëna sipas temave për këtë lëndë.</p>';
   const weak = rows.filter(r => r.p < 80), strong = rows.filter(r => r.p >= 80).reverse();
   return `<div class="cols" style="margin-bottom:6px">
-   <div class="card" style="border-top:5px solid var(--ok)"><h3>Ku je i mirë</h3>${strong.length ? topicRows(strong, false) : '<p class="note">Ende asnjë temë mbi 80%. Vazhdo!</p>'}</div>
-   <div class="card" style="border-top:5px solid var(--bad)"><h3>Ku duhet të mësosh më shumë</h3>${weak.length ? topicRows(weak) : '<p class="note">Asnjë temë e dobët. Je gati!</p>'}</div></div>`;
+   <div class="card acc" style="--c:var(--ok)"><h3>Ku je i mirë</h3>${strong.length ? topicRows(strong, false) : '<p class="note">Ende asnjë temë mbi 80%. Vazhdo!</p>'}</div>
+   <div class="card acc" style="--c:var(--bad)"><h3>Ku duhet të mësosh më shumë</h3>${weak.length ? topicRows(weak) : '<p class="note">Asnjë temë e dobët. Je gati!</p>'}</div></div>`;
 }
 
 /* ---------- subject × grade matrix ---------- */
@@ -617,7 +617,7 @@ async function renderSuper() {
     if ((S.tab.super || 'subj') !== 'adm') return;
     S.invites = invs || [];
     const tname = id => { const x = teachers.find(t => t.id === id); return x ? fullName(x) : 'Profesor'; };
-    t.innerHTML = `<div class="card" style="border-top:5px solid var(--red)"><h2 style="margin-top:0">Shto profesor</h2>
+    t.innerHTML = `<div class="card acc" style="--c:var(--red)"><h2 style="margin-top:0">Shto profesor</h2>
       <p class="note" style="margin:0 0 6px">Shkruaj emrin dhe emailin e profesorit, shëno lëndët dhe klasat që i mban, pastaj kliko “Shto profesorin”. Profesori hyn te “Kyçu” me këtë email dhe i vjen kodi. Askush tjetër nuk mund të bëhet profesor vetë.</p>
       <div class="two"><div><label class="l" for="tfirst">Emri</label><input type="text" id="tfirst" placeholder="p.sh. Blerim"></div><div><label class="l" for="tlast">Mbiemri</label><input type="text" id="tlast" placeholder="p.sh. Gashi"></div></div>
       <label class="l" for="temail">Email</label><input type="email" id="temail" inputmode="email" placeholder="p.sh. blerim.gashi@shkolla.com">

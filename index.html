@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: confident, tidy, school-crest formal but friendly for teenagers.
-   IDEA: a British school notebook — navy cover, red ribbon stripe, white ruled pages; key points underlined in red.
+   IDEA: a British school notebook — navy cover, red ribbon stripe, white ruled pages; key points as clean cards.
    PICTURE: the working app itself; the sign-in screen is a navy crest panel beside the form.
    COLOUR and TYPE: navy dominant, crisp white, British red accent; Lexend throughout.
    LAYOUT: navy top bar with red stripe, one centred column up to 1100px, cards in a responsive grid. */
@@ -41,13 +41,14 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:bala
 h2{font-size:22px;line-height:1.2;margin:28px 0 12px}
 h3{font-size:17px;margin:0 0 6px}
 .sub{color:var(--mute);margin:0 0 22px}
-.mark{background:linear-gradient(transparent 62%,var(--hl) 62%);padding:0 2px;color:inherit}
+.mark{background:none;padding:0;color:var(--red)}
+.kp .mark{color:inherit}.expl .mark,.qe .mark{color:var(--ok);font-weight:600}
 .red{color:var(--red)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:14px}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow)}
 .scard{cursor:pointer;text-align:left;width:100%;display:flex;flex-direction:column;gap:10px;transition:transform .15s,box-shadow .15s}
 .scard:hover{transform:translateY(-3px);box-shadow:var(--shadow2);border-color:light-dark(#c9d2e6,#3a4a75)}
-.scard{border-top:4px solid var(--navy)}:root[data-theme=dark] .scard{border-top-color:#3a5bb0}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .scard{border-top-color:#3a5bb0}}
+
 .scard .nm{font-weight:600;font-size:18px}
 .meta{display:flex;flex-wrap:wrap;gap:6px;font-size:13px;color:var(--mute)}
 .tag{display:inline-flex;align-items:center;border-radius:99px;padding:3px 10px;font-size:13px;background:var(--blue2);color:var(--blue);white-space:nowrap}
@@ -131,7 +132,7 @@ input[type=email]{width:100%;border:1px solid light-dark(#d9deea,#2e3c60);backgr
 .tb:last-child{border-bottom:0}.tb .tr{height:10px;background:var(--line);border-radius:99px;overflow:hidden}.tb .tr i{display:block;height:100%;border-radius:99px}
 .tb details{grid-column:1/-1}.tb summary{cursor:pointer;color:var(--blue);font-size:14px;min-height:32px;display:flex;align-items:center}
 .sum3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-bottom:8px}
-.sum3 .card{border-top:5px solid var(--c,var(--navy))}
+.sum3 .card{position:relative;overflow:hidden;padding-left:24px}.sum3 .card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c,var(--navy))}
 .sum3 .lab{font-size:13px;color:var(--mute)}.sum3 .val{font-size:22px;font-weight:700;line-height:1.2;margin-top:4px}
 @media(max-width:520px){.tb{grid-template-columns:minmax(0,1fr) auto}.tb .tr{grid-column:1/-1;grid-row:2}}
 .cols .tb{grid-template-columns:minmax(0,1fr) auto}.cols .tb .tr{grid-column:1/-1;grid-row:2}
@@ -141,7 +142,7 @@ input[type=email]{width:100%;border:1px solid light-dark(#d9deea,#2e3c60);backgr
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 
 .code{letter-spacing:.5em;font-size:26px!important;text-align:center;font-weight:600}
-.linkbtn{border:0;background:none;color:var(--blue);cursor:pointer;padding:6px 0;min-height:36px;font-weight:500;text-decoration:underline}
+.linkbtn{border:0;background:none;color:var(--blue);cursor:pointer;padding:6px 0;min-height:36px;font-weight:600;text-decoration:none}.linkbtn:not(:disabled):hover{text-decoration:underline;text-underline-offset:3px}
 .linkbtn:disabled{color:var(--mute);text-decoration:none;cursor:default}
 #ts{margin-top:12px;min-height:0}
 .mx{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper)}
@@ -156,6 +157,7 @@ input[type=email]{width:100%;border:1px solid light-dark(#d9deea,#2e3c60);backgr
 .tcard{margin-bottom:10px;padding:0}.tcard summary{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;cursor:pointer;padding:16px 18px;list-style:none}
 .tcard summary::-webkit-details-marker{display:none}.tcard[open] summary{border-bottom:1px solid var(--line)}.tcard>div{padding:0 18px}.tcard>div:last-child{padding-bottom:16px}
 .sib{margin:-6px 0 18px;border-left:5px solid var(--red)}
+.acc>h3,.acc>h2{display:flex;align-items:center;gap:10px}.acc>h3::before,.acc>h2::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--c,var(--navy))}
 </style>
 </head>
 <body>
