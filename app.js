@@ -25,7 +25,7 @@ const S = {
   viewAs: null, view: { name: 'home' }, cc: {}, scores: {}, tab: {},
   draft: null, draftImgs: [], dirty: false, busy: false, quiz: null,
   auth: { tab: 'in', step: 'form', role: 's', grade: null, req: [], email: '', mode: 'in', cooldown: 0, sending: false },
-  teachers: null, copyTo: [], openT: null,
+  teachers: null, invites: [], newT: [], copyTo: [], openT: null,
 };
 
 /* ---------- helpers ---------- */
@@ -221,21 +221,16 @@ function renderAuth() {
       <button class="btn p" data-act="sendin" style="width:100%;margin-top:12px" ${A.sending ? 'disabled' : ''}>${A.sending ? spin + ' Po dërgohet…' : 'Më dërgo kodin'}</button>
       <p class="note" style="margin-top:14px">S'ke llogari? <button class="linkbtn" data-act="atab" data-t="up">Regjistrohu</button></p>`;
   } else {
-    const t = A.role === 't';
-    form = `<h2 style="margin-top:0">Krijo llogarinë</h2>
-    <div class="seg"><button class="${t ? '' : 'on'}" data-act="urole" data-t="s">Jam nxënës</button><button class="${t ? 'on' : ''}" data-act="urole" data-t="t">Jam profesor</button></div>
-    <div class="two"><div><label class="l" for="rfirst">Emri</label><input type="text" id="rfirst" autocomplete="given-name" placeholder="${t ? 'p.sh. Blerim' : 'p.sh. Arta'}"></div>
-    <div><label class="l" for="rlast">Mbiemri</label><input type="text" id="rlast" autocomplete="family-name" placeholder="${t ? 'p.sh. Gashi' : 'p.sh. Krasniqi'}"></div></div>
+    form = `<h2 style="margin-top:0">Krijo llogarinë si nxënës</h2>
+    <div class="two"><div><label class="l" for="rfirst">Emri</label><input type="text" id="rfirst" autocomplete="given-name" placeholder="p.sh. Arta"></div>
+    <div><label class="l" for="rlast">Mbiemri</label><input type="text" id="rlast" autocomplete="family-name" placeholder="p.sh. Krasniqi"></div></div>
     <label class="l" for="remail">Email <span class="note">(i shkollës ose privat)</span></label><input type="email" id="remail" autocomplete="email" inputmode="email" value="${esc(A.email)}" placeholder="p.sh. arta.krasniqi@gmail.com">
-    ${t ? `<label class="l">Çka jep mësim dhe në cilat klasa?</label>
-      <p class="note" style="margin:0 0 8px">Shëno klasat për secilën lëndë. Nëse e mban lëndën në të tria klasat, kliko emrin e lëndës.</p>
-      ${subjectMatrix(A.req, 'data-treq', 'reg')}
-      <p class="note" style="margin-top:12px">Super admini e miraton kërkesën. Pas miratimit mund ta ndryshosh vetëm lëndën dhe klasën që të është dhënë.</p>`
-    : `<label class="l">Në cilën klasë je?</label>
-      <div class="gradepick">${GRADES.map(g => `<button data-act="grade" data-g="${g}" class="${A.grade === g ? 'on' : ''}">${g}<small>Klasa e ${g}-të</small></button>`).join('')}</div>`}
+    <label class="l">Në cilën klasë je?</label>
+    <div class="gradepick">${GRADES.map(g => `<button data-act="grade" data-g="${g}" class="${A.grade === g ? 'on' : ''}">${g}<small>Klasa e ${g}-të</small></button>`).join('')}</div>
     <div id="ts"></div><p class="err" id="rerr" role="alert"></p>
     <button class="btn h" data-act="sendup" style="width:100%;margin-top:12px" ${A.sending ? 'disabled' : ''}>${A.sending ? spin + ' Po dërgohet…' : 'Regjistrohu — më dërgo kodin'}</button>
-    <p class="note" style="margin-top:14px">Ke llogari? <button class="linkbtn" data-act="atab" data-t="in">Kyçu</button></p>`;
+    <p class="note" style="margin-top:14px">Ke llogari? <button class="linkbtn" data-act="atab" data-t="in">Kyçu</button></p>
+    <p class="note" style="margin-top:4px"><strong>Je profesor?</strong> Nuk ke nevojë të regjistrohesh: super admini të shton me emailin tënd. Pastaj kliko “Kyçu” dhe shkruaj atë email.</p>`;
   }
   app.innerHTML = `<div class="auth"><div class="crest">
     <h1>${esc(S.school || 'BGT Gati')}</h1>
@@ -261,20 +256,24 @@ async function sendCode(mode) {
     if (!first) return setErr('Shkruaj emrin.');
     if (!last) return setErr('Shkruaj mbiemrin.');
     if (!emailOk(email)) return setErr('Shkruaj një email të saktë.');
-    if (A.role === 's' && !A.grade) return setErr('Zgjidh klasën.');
-    if (A.role === 't' && !A.req.length) return setErr('Zgjidh të paktën një lëndë.');
-    A.meta = { first_name: first.slice(0, 40), last_name: last.slice(0, 40), role: A.role === 't' ? 'teacher' : 'student', grade: A.role === 's' ? A.grade : null, requested: A.role === 't' ? A.req.slice() : [] };
+    if (!A.grade) return setErr('Zgjidh klasën.');
+    A.meta = { first_name: first.slice(0, 40), last_name: last.slice(0, 40), grade: A.grade };
   } else if (!emailOk(email)) return setErr('Shkruaj një email të saktë.');
   if (mode === 'up') options.data = A.meta;
   if (C.TURNSTILE_SITE_KEY && A.step !== 'code') { if (!tsToken) return setErr('Konfirmo që nuk je robot.'); options.captchaToken = tsToken; }
   A.email = email; A.mode = mode; A.sending = true;
   if (A.step !== 'code') renderAuth();
-  const { error } = await sb.auth.signInWithOtp({ email, options });
+  let { error } = await sb.auth.signInWithOtp({ email, options });
+  if (error && mode === 'in' && /signups? not allowed|not found|user not found/i.test(error.message || '')) {
+    // profesor i shtuar nga super admini që kyçet për herë të parë
+    const { data: inv } = await sb.rpc('is_invited', { e: email });
+    if (inv) { A.mode = 'up'; ({ error } = await sb.auth.signInWithOtp({ email, options: { ...options, shouldCreateUser: true } })); }
+  }
   A.sending = false; tsToken = '';
   if (error) {
     const m = error.message || '';
     if (A.step !== 'code') renderAuth();
-    if (/signups? not allowed|not found|user not found/i.test(m)) setErr('Ky email nuk ka llogari ende. Kliko “Regjistrohu”.');
+    if (/signups? not allowed|not found|user not found/i.test(m)) setErr('Ky email nuk ka llogari ende. Nxënësit klikojnë “Regjistrohu”; profesorët i shton super admini.');
     else if (/rate|too many|seconds/i.test(m)) setErr('Shumë kërkesa. Prit pak dhe provo sërish.');
     else if (/captcha/i.test(m)) setErr('Verifikimi “nuk jam robot” dështoi. Provo sërish.');
     else setErr('Kodi nuk u dërgua: ' + m);
@@ -602,7 +601,7 @@ async function reloadAdmins() { const { data } = await sb.from('subject_admins')
 async function renderSuper() {
   const tab = S.tab.super || 'subj';
   app.innerHTML = `<h1>Paneli i <span class="mark">super adminit</span></h1>
-  <p class="sub">Menaxho lëndët e klasave 10, 11 dhe 12, mirato profesorët për secilën lëndë dhe klasë, dhe shiko nxënësit. Përdor “Testo si” lart për ta parë faqen si profesor ose nxënës.</p>
+  <p class="sub">Menaxho lëndët e klasave 10, 11 dhe 12, shto profesorët për secilën lëndë dhe klasë, dhe shiko nxënësit. Përdor “Testo si” lart për ta parë faqen si profesor ose nxënës.</p>
   <div class="tabs">${[['subj','Lëndët'],['adm','Profesorët'],['stu','Nxënësit'],['set','Shkolla']].map(([k,l]) => `<button class="${tab === k ? 'on' : ''}" data-act="stab" data-t="${k}">${l}</button>`).join('')}</div><div id="stc"></div>`;
   const t = document.getElementById('stc');
   if (tab === 'subj') {
@@ -614,16 +613,25 @@ async function renderSuper() {
     const { data } = await sb.from('profiles').select('id,first_name,last_name,email,status,requested').eq('role', 'teacher').order('last_name');
     if ((S.tab.super || 'subj') !== 'adm') return;
     const teachers = data || []; S.teachers = teachers;
-    const pend = teachers.filter(x => (x.requested || []).some(id => subj(id)));
+    const { data: invs } = await sb.from('teacher_invites').select('*').order('created_at');
+    if ((S.tab.super || 'subj') !== 'adm') return;
+    S.invites = invs || [];
     const tname = id => { const x = teachers.find(t => t.id === id); return x ? fullName(x) : 'Profesor'; };
-    t.innerHTML = `<h2 style="margin-top:0">Kërkesat e profesorëve ${pend.length ? `<span class="tag y">${pend.length}</span>` : ''}</h2>
-    ${pend.length ? `<div class="list">${pend.map(x => `<div class="li" style="align-items:flex-start"><div style="flex:1 1 180px"><strong>${esc(fullName(x))}</strong><div class="note" style="overflow-wrap:anywhere">${esc(x.email)} · email i verifikuar</div>${(x.requested || []).filter(subj).length > 1 ? `<button class="btn sm p" style="margin-top:8px" data-act="approveall" data-u="${esc(x.id)}">Mirato të gjitha</button>` : ''}</div>
-      <div class="list" style="flex:2 1 300px">${(x.requested || []).map(id => { const s = subj(id); return s ? `<div class="row" style="justify-content:space-between;gap:8px"><span class="tag">Klasa ${esc(s.grade)} · ${esc(s.name)}</span><span class="row" style="gap:6px"><button class="btn sm p" data-act="approve" data-u="${esc(x.id)}" data-s="${esc(id)}">Mirato</button><button class="btn sm d" data-act="reject" data-u="${esc(x.id)}" data-s="${esc(id)}">Refuzo</button></span></div>` : ''; }).join('')}</div></div>`).join('')}</div>`
-    : '<p class="note">Nuk ka kërkesa të reja. Profesorët regjistrohen te “Regjistrohu → Jam profesor”.</p>'}
-    <h2>Profesorët dhe klasat e tyre</h2><p class="note">Hape profesorin dhe shëno lëndët dhe klasat që i mban. Një profesor mund ta ketë të njëjtën lëndë në klasat 10, 11 dhe 12. Ndryshimet ruhen menjëherë.</p>
+    t.innerHTML = `<div class="card" style="border-top:5px solid var(--red)"><h2 style="margin-top:0">Shto profesor</h2>
+      <p class="note" style="margin:0 0 6px">Shkruaj emrin dhe emailin e profesorit, shëno lëndët dhe klasat që i mban, pastaj kliko “Shto profesorin”. Profesori hyn te “Kyçu” me këtë email dhe i vjen kodi. Askush tjetër nuk mund të bëhet profesor vetë.</p>
+      <div class="two"><div><label class="l" for="tfirst">Emri</label><input type="text" id="tfirst" placeholder="p.sh. Blerim"></div><div><label class="l" for="tlast">Mbiemri</label><input type="text" id="tlast" placeholder="p.sh. Gashi"></div></div>
+      <label class="l" for="temail">Email</label><input type="email" id="temail" inputmode="email" placeholder="p.sh. blerim.gashi@shkolla.com">
+      <label class="l">Lëndët dhe klasat</label>${subjectMatrix(S.newT, 'data-newt', 'new')}
+      <p class="err" id="terr" role="alert"></p>
+      <div class="row" style="margin-top:12px"><button class="btn h" data-act="addteacher">Shto profesorin</button></div></div>
+    ${S.invites.length ? `<h2>Të shtuar, ende pa u kyçur (${S.invites.length})</h2><p class="note">Kur këta kyçen për herë të parë me emailin e tyre, marrin automatikisht lëndët e shënuara.</p>
+      ${S.invites.map(x => `<details class="card tcard" data-tid="i:${esc(x.email)}" ${S.openT === 'i:' + x.email ? 'open' : ''}><summary><span><strong>${esc(fullName(x))}</strong> <span class="note" style="overflow-wrap:anywhere">${esc(x.email)}</span></span><span class="row" style="gap:6px"><span class="tag y">Pa u kyçur</span><span class="tag">${(x.subjects || []).filter(subj).length} lëndë</span></span></summary>
+        <div style="margin-top:12px">${subjectMatrix(x.subjects || [], 'data-iassign', 'i:' + x.email)}</div>
+        <div class="row" style="margin-top:10px"><button class="btn sm d" data-act="delinvite" data-e="${esc(x.email)}">Hiqe</button></div></details>`).join('')}` : ''}
+    <h2>Profesorët aktivë</h2><p class="note">Hape profesorin dhe shëno lëndët dhe klasat që i mban. Një profesor mund ta ketë të njëjtën lëndë në klasat 10, 11 dhe 12. Ndryshimet ruhen menjëherë.</p>
     ${teachers.length ? teachers.map(x => { const mine = S.admins.filter(a => a.user_id === x.id).map(a => a.subject_id); return `<details class="card tcard" data-tid="${esc(x.id)}" ${S.openT === x.id ? 'open' : ''}><summary><span><strong>${esc(fullName(x))}</strong> <span class="note" style="overflow-wrap:anywhere">${esc(x.email)}</span></span><span class="row" style="gap:6px">${x.status === 'pending' ? '<span class="tag y">Në pritje</span>' : ''}${x.status === 'blocked' ? '<span class="tag r">I bllokuar</span>' : ''}<span class="tag" id="tc-${esc(x.id)}">${mine.length} lëndë</span></span></summary>
       <div style="margin-top:12px">${subjectMatrix(mine, 'data-tassign', 't:' + x.id)}</div>
-      <div class="row" style="margin-top:10px"><button class="btn sm ${x.status === 'blocked' ? '' : 'd'}" data-act="block" data-u="${esc(x.id)}" data-v="${x.status === 'blocked' ? 'active' : 'blocked'}">${x.status === 'blocked' ? 'Zhblloko' : 'Blloko profesorin'}</button></div></details>`; }).join('') : '<div class="card empty">Ende nuk është regjistruar asnjë profesor.</div>'}
+      <div class="row" style="margin-top:10px"><button class="btn sm ${x.status === 'blocked' ? '' : 'd'}" data-act="block" data-u="${esc(x.id)}" data-v="${x.status === 'blocked' ? 'active' : 'blocked'}">${x.status === 'blocked' ? 'Zhblloko' : 'Blloko profesorin'}</button></div></details>`; }).join('') : '<div class="card empty">Ende asnjë profesor aktiv. Shtoje te forma më lart.</div>'}
     ${(() => { const free = S.subjects.filter(s => !S.admins.some(a => a.subject_id === s.id)); return free.length ? `<h2>Lëndë pa profesor (${free.length})</h2><div class="row" style="gap:6px">${free.map(s => `<span class="tag">Kl. ${s.grade} · ${esc(s.name)}</span>`).join('')}</div>` : '<p class="note" style="margin-top:16px">Të gjitha lëndët kanë profesor.</p>'; })()}`;
   } else if (tab === 'stu') {
     t.innerHTML = '<div class="empty"><span class="spin"></span></div>';
@@ -641,6 +649,14 @@ async function renderSuper() {
 app.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset.treq) { const id = el.dataset.treq, A = S.auth; A.req = el.checked ? [...new Set([...A.req, id])] : A.req.filter(x => x !== id); el.closest('.chk,.mxc').classList.toggle('on', el.checked); return; }
+  if (el.dataset.newt) { const id = el.dataset.newt; S.newT = el.checked ? [...new Set([...S.newT, id])] : S.newT.filter(x => x !== id); el.closest('.mxc').classList.toggle('on', el.checked); return; }
+  if (el.dataset.iassign) {
+    const sid = el.dataset.iassign, em = el.dataset.ctx.slice(2), x = S.invites.find(i => i.email === em); if (!x) return;
+    const next = el.checked ? [...new Set([...(x.subjects || []), sid])] : (x.subjects || []).filter(s => s !== sid);
+    const { error } = await sb.from('teacher_invites').update({ subjects: next }).eq('email', em);
+    if (error) { el.checked = !el.checked; return fail(error, 'Nuk u ruajt'); }
+    x.subjects = next; el.closest('.mxc').classList.toggle('on', el.checked); toast('U ruajt.'); return;
+  }
   if (el.dataset.tassign) {
     const sid = el.dataset.tassign, u = el.dataset.ctx.slice(2); el.disabled = true;
     const r = el.checked ? await sb.from('subject_admins').insert({ subject_id: sid, user_id: u }) : await sb.from('subject_admins').delete().eq('subject_id', sid).eq('user_id', u);
@@ -719,6 +735,12 @@ document.addEventListener('click', async e => {
       toast(a === 'approve' ? 'U miratua.' : 'U refuzua.'); render(); break; }
     case 'mxrow': {
       const ids = S.subjects.filter(s => s.name === b.dataset.n).map(s => s.id), ctx = b.dataset.ctx;
+      if (ctx === 'new') { const all = ids.every(i => S.newT.includes(i)); S.newT = all ? S.newT.filter(i => !ids.includes(i)) : [...new Set([...S.newT, ...ids])];
+        document.querySelectorAll('[data-newt]').forEach(c => { c.checked = S.newT.includes(c.dataset.newt); c.closest('.mxc').classList.toggle('on', c.checked); }); break; }
+      if (ctx.startsWith('i:')) { const em = ctx.slice(2), x = S.invites.find(i => i.email === em); if (!x) break; const have = x.subjects || [], all = ids.every(i => have.includes(i));
+        const next = all ? have.filter(i => !ids.includes(i)) : [...new Set([...have, ...ids])]; S.openT = ctx;
+        const { error } = await sb.from('teacher_invites').update({ subjects: next }).eq('email', em); if (error) return fail(error, 'Nuk u ruajt');
+        render(); break; }
       if (ctx === 'reg') { const all = ids.every(i => S.auth.req.includes(i)); S.auth.req = all ? S.auth.req.filter(i => !ids.includes(i)) : [...new Set([...S.auth.req, ...ids])];
         document.querySelectorAll('[data-treq]').forEach(c => { c.checked = S.auth.req.includes(c.dataset.treq); c.closest('.mxc').classList.toggle('on', c.checked); }); }
       else if (ctx.startsWith('t:')) { const u = ctx.slice(2), have = S.admins.filter(a => a.user_id === u).map(a => a.subject_id), all = ids.every(i => have.includes(i));
@@ -733,6 +755,29 @@ document.addEventListener('click', async e => {
       if (r.error) { b.disabled = false; return fail(r.error, 'Nuk u miratua'); }
       const { error } = await sb.from('profiles').update({ status: 'active', requested: [] }).eq('id', u); if (error) return fail(error, 'Nuk u ruajt');
       S.openT = u; toast(`U miratuan ${ids.length} lëndë.`); render(); break; }
+    case 'addteacher': {
+      const first = document.getElementById('tfirst').value.trim(), last = document.getElementById('tlast').value.trim(), email = document.getElementById('temail').value.trim().toLowerCase();
+      const err = m => { document.getElementById('terr').textContent = m; };
+      if (!first || !last) return err('Shkruaj emrin dhe mbiemrin.');
+      if (!emailOk(email)) return err('Shkruaj një email të saktë.');
+      if (!S.newT.length) return err('Shëno të paktën një lëndë.');
+      b.disabled = true;
+      const { data: p } = await sb.from('profiles').select('id,role').eq('email', email).maybeSingle();
+      if (p && p.role === 'super') { b.disabled = false; return err('Ky email është i super adminit.'); }
+      if (p) {
+        // ekziston (p.sh. ishte regjistruar si nxënës): bëhet profesor menjëherë
+        let r = await sb.from('profiles').update({ role: 'teacher', status: 'active', grade: null, first_name: first.slice(0, 40), last_name: last.slice(0, 40), requested: [] }).eq('id', p.id);
+        if (!r.error) r = await sb.from('subject_admins').upsert(S.newT.map(s => ({ subject_id: s, user_id: p.id })), { onConflict: 'subject_id,user_id', ignoreDuplicates: true });
+        if (r.error) { b.disabled = false; return fail(r.error, 'Profesori nuk u shtua'); }
+        S.openT = p.id; toast(`${first} ${last} u bë profesor (llogaria ekzistonte).`);
+      } else {
+        const { error } = await sb.from('teacher_invites').upsert({ email, first_name: first.slice(0, 40), last_name: last.slice(0, 40), subjects: S.newT.slice() }, { onConflict: 'email' });
+        if (error) { b.disabled = false; return fail(error, 'Profesori nuk u shtua'); }
+        S.openT = 'i:' + email; toast(`U shtua ${first} ${last}. Tani mund të kyçet me ${email}.`);
+      }
+      S.newT = []; render(); break; }
+    case 'delinvite': { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Konfirmo'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Hiqe'; }, 3000); return; }
+      const { error } = await sb.from('teacher_invites').delete().eq('email', b.dataset.e); if (error) return fail(error, 'Nuk u hoq'); render(); break; }
     case 'unadm': { const { error } = await sb.from('subject_admins').delete().eq('subject_id', b.dataset.s).eq('user_id', b.dataset.u); if (error) return fail(error, 'Nuk u hoq'); render(); break; }
     case 'block': { const { error } = await sb.from('profiles').update({ status: b.dataset.v }).eq('id', b.dataset.u); if (error) return fail(error, 'Nuk u ndryshua'); render(); break; }
     case 'savename': { const v = document.getElementById('sname').value.trim().slice(0, 80) || 'BGT Gati';
