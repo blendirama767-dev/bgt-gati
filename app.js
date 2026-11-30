@@ -466,6 +466,17 @@ function renderEdit() {
         <h3>Nxirr pjesët kryesore dhe pyetjet</h3>
         <p class="note" style="margin:0 0 12px">Claude e lexon materialin dhe idenë tënde, pastaj i shkruan pjesët që duhen mësuar dhe pyetjet me zgjedhje. Ti i kontrollon para publikimit.</p>
         <button class="btn p" data-act="gen" ${S.busy ? 'disabled' : ''}>${S.busy ? spin + ' Po i nxjerr… (deri në 1 minutë)' : '✦ Gjenero me Claude'}</button>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Pa pagesë: ngjit pyetjet</h3>
+        <ol class="note" style="margin:0 0 12px;padding-left:18px">
+          <li>Kliko <strong>“Kopjo kërkesën”</strong>. Kopjohet materiali yt bashkë me udhëzimin.</li>
+          <li>Hape <strong>claude.ai</strong> (falas), ngjite dhe dërgoje.</li>
+          <li>Kopjo përgjigjen e Claude, ngjite më poshtë dhe kliko <strong>“Shto pyetjet”</strong>.</li>
+        </ol>
+        <div class="row" style="gap:8px;margin-bottom:10px"><button class="btn" data-act="copyprompt">Kopjo kërkesën</button></div>
+        <textarea id="imp" style="min-height:140px" placeholder="Ngjit këtu përgjigjen…&#10;&#10;PJESË: Titulli&#10;Shpjegimi&#10;&#10;PYETJE: Pyetja?&#10;A) …&#10;B) …&#10;C) …&#10;D) …&#10;SAKTË: B&#10;SHPJEGIM: …&#10;TEMA: 1"></textarea>
+        <div class="row" style="gap:8px;margin-top:10px"><button class="btn p" data-act="import">Shto pyetjet</button><span class="note">Mbaj shënim “Shtoji te pyetjet ekzistuese” që të mos zëvendësohen.</span></div>
       </div></div></div>`;
     bindDrop();
   } else if (tab === 'kp') {
@@ -586,7 +597,68 @@ async function generate() {
     D.keyPoints = append && D.keyPoints.length ? [...D.keyPoints, ...kpF] : kpF;
     S.busy = false; markDirty(); S.view.tab = 'q'; render();
     toast(`U krijuan ${qs.length} pyetje dhe ${kpF.length} pjesë kryesore. Kontrolloji dhe kliko “Ruaj”.`);
-  } catch (e) { S.busy = false; render(); toast('Gjenerimi dështoi: ' + (e.message || e)); }
+  } catch (e) { S.busy = false; render(); const m = String(e.message || e);
+    toast(/ANTHROPIC_API_KEY/.test(m) ? 'Gjenerimi automatik nuk është aktiv ende. Përdor “Pa pagesë: ngjit pyetjet” më poshtë.' : 'Gjenerimi dështoi: ' + m); }
+}
+function importPrompt(D) {
+  const n = +D.count || 15;
+  return `Je profesor në gjimnaz në Kosovë. Nga materiali më poshtë, shkruaj në shqip ${n} pyetje me 4 alternativa për një test praktik, dhe 4 deri në 8 pjesë kryesore që nxënësi duhet t'i mësojë.
+
+Përgjigju VETËM në këtë format, pa tekst tjetër:
+
+PJESË: <titulli i shkurtër>
+<shpjegimi në 2-4 fjali>
+
+(përsërite për çdo pjesë)
+
+PYETJE: <pyetja>
+A) <alternativa>
+B) <alternativa>
+C) <alternativa>
+D) <alternativa>
+SAKTË: <A, B, C ose D>
+SHPJEGIM: <pse është e saktë, 1 fjali>
+TEMA: <numri i PJESËS që teston, p.sh. 2>
+
+(përsërite për çdo pyetje; ndryshoje vendin e përgjigjes së saktë)
+${D.notes.trim() ? `
+Ideja e profesorit: ${D.notes.trim()}
+` : ''}
+MATERIALI:
+${(D.docText || '').slice(0, 60000)}`;
+}
+function parseImport(raw) {
+  let txt = String(raw || '').replace(/\r/g, '').trim();
+  const fence = txt.match(/```(?:json)?\s*([\s\S]*?)```/); if (fence) txt = fence[1].trim();
+  const kp = [], qs = [];
+  if (/^[\[{]/.test(txt)) {
+    try { const j = JSON.parse(txt); const K = Array.isArray(j) ? [] : (j.keyPoints || j.key_points || []); const Q = Array.isArray(j) ? j : (j.questions || []);
+      for (const k of K) if (k && k.t) kp.push({ id: uidGen(), t: String(k.t), x: String(k.x || '') });
+      for (const q of Q) if (q && q.q && Array.isArray(q.o)) { const o = q.o.slice(0, 4).map(String); while (o.length < 4) o.push('');
+        qs.push({ q: String(q.q), o, a: Number.isInteger(q.a) && q.a >= 0 && q.a < 4 ? q.a : 0, e: String(q.e || ''), k: Number.isInteger(q.k) && kp[q.k] ? kp[q.k].id : '' }); }
+      return { kp, qs };
+    } catch {}
+  }
+  const lines = txt.split('\n'); let cur = null, curK = null; const tema = [];
+  const strip = l => l.replace(/^[\s*#>_-]+|[*_]+$/g, '').trim();
+  const flushQ = () => { if (cur && cur.q && cur.o.filter(Boolean).length >= 2) { qs.push(cur); tema.push(cur._t); } cur = null; };
+  for (const raw of lines) {
+    const l = strip(raw); if (!l) { continue; }
+    let m;
+    if ((m = l.match(/^(?:\d+[.)]\s*)?PJES[ËE](?:\s*\d+)?\s*[:.-]\s*(.+)$/i))) { flushQ(); curK = { id: uidGen(), t: m[1].trim(), x: '' }; kp.push(curK); continue; }
+    if ((m = l.match(/^(?:\d+[.)]\s*)?PYETJE(?:\s*\d+)?\s*[:.-]\s*(.+)$/i))) { flushQ(); curK = null; cur = { q: m[1].trim(), o: ['', '', '', ''], a: 0, e: '', k: '', _t: '' }; continue; }
+    if (cur && (m = l.match(/^([A-Da-d])\s*[).:-]\s*(.+)$/))) { cur.o['ABCD'.indexOf(m[1].toUpperCase())] = m[2].trim(); continue; }
+    if (cur && (m = l.match(/^(?:SAKT[ËE]|P[ËE]RGJIGJ[EA](?:\s+e\s+sakt[ëe])?)\s*[:.-]\s*\(?([A-Da-d])\b/i))) { cur.a = 'ABCD'.indexOf(m[1].toUpperCase()); continue; }
+    if (cur && (m = l.match(/^SHPJEGIM\w*\s*[:.-]\s*(.+)$/i))) { cur.e = m[1].trim(); continue; }
+    if (cur && (m = l.match(/^TEM[AË]\s*[:.-]\s*(.+)$/i))) { cur._t = m[1].trim(); continue; }
+    if (cur && !cur.o.some(Boolean)) { cur.q += ' ' + l; continue; }
+    if (curK) { curK.x = (curK.x ? curK.x + ' ' : '') + l; }
+  }
+  flushQ();
+  qs.forEach((q, i) => { const t = tema[i] || ''; const n = parseInt(t, 10);
+    const hit = Number.isInteger(n) && kp[n - 1] ? kp[n - 1] : kp.find(k => t && k.t.toLowerCase() === t.toLowerCase());
+    q.k = hit ? hit.id : ''; delete q._t; });
+  return { kp, qs };
 }
 
 /* ---------- super admin ---------- */
@@ -713,6 +785,15 @@ document.addEventListener('click', async e => {
     case 'edit': openEdit(b.dataset.s); break;
     case 'etab': S.view.tab = b.dataset.t; render(); break;
     case 'gen': generate(); break;
+    case 'copyprompt': { if (!D.docText.trim() && !D.notes.trim()) { toast('Ngarko dokumentin ose shkruaj materialin fillimisht.'); return; }
+      const t = importPrompt(D); try { await navigator.clipboard.writeText(t); toast('U kopjua. Hape claude.ai, ngjite dhe dërgoje.'); }
+      catch { const ta = document.getElementById('imp'); ta.value = t; ta.select(); toast('Kërkesa u vendos në kuti. Kopjoje me Ctrl+C, pastaj fshije kutinë.'); } break; }
+    case 'import': { const ta = document.getElementById('imp'); const { kp, qs } = parseImport(ta?.value);
+      if (!qs.length && !kp.length) { toast('Nuk gjeta pyetje. Kontrollo që teksti të ketë “PYETJE:”, “A)”, “B)” dhe “SAKTË:”.'); return; }
+      const append = document.getElementById('append')?.checked;
+      D.questions = append ? [...D.questions, ...qs] : (qs.length ? qs : D.questions);
+      D.keyPoints = append ? [...D.keyPoints, ...kp] : (kp.length ? kp : D.keyPoints);
+      markDirty(); S.view.tab = 'q'; render(); toast(`U shtuan ${qs.length} pyetje dhe ${kp.length} pjesë kryesore. Kontrolloji dhe kliko “Ruaj”.`); break; }
     case 'save': saveDraft(false); break;
     case 'pub': saveDraft(true); break;
     case 'addkp': D.keyPoints.push({ id: uidGen(), t: '', x: '' }); markDirty(); render(); break;
