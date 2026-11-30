@@ -462,13 +462,8 @@ function renderEdit() {
       <label class="l" for="qcount">Sa pyetje të nxirren?</label>
       <select class="f" id="qcount" data-f="count">${[10, 15, 20, 25, 30].map(n => `<option ${+D.count === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <label class="row" style="margin-top:12px;gap:8px;cursor:pointer"><input type="checkbox" id="append" style="width:20px;height:20px"> Shtoji te pyetjet ekzistuese (përndryshe zëvendësohen)</label>
-      <div class="card" style="margin-top:16px;background:var(--blue2);border-color:transparent">
-        <h3>Nxirr pjesët kryesore dhe pyetjet</h3>
-        <p class="note" style="margin:0 0 12px">Claude e lexon materialin dhe idenë tënde, pastaj i shkruan pjesët që duhen mësuar dhe pyetjet me zgjedhje. Ti i kontrollon para publikimit.</p>
-        <button class="btn p" data-act="gen" ${S.busy ? 'disabled' : ''}>${S.busy ? spin + ' Po i nxjerr… (deri në 1 minutë)' : '✦ Gjenero me Claude'}</button>
-      </div>
       <div class="card" style="margin-top:16px">
-        <h3>Pa pagesë: ngjit pyetjet</h3>
+        <h3>Ngjit pyetjet</h3>
         <ol class="note" style="margin:0 0 12px;padding-left:18px">
           <li>Kliko <strong>“Kopjo kërkesën”</strong>. Kopjohet materiali yt bashkë me udhëzimin.</li>
           <li>Hape <strong>claude.ai</strong> (falas), ngjite dhe dërgoje.</li>
@@ -598,7 +593,7 @@ async function generate() {
     S.busy = false; markDirty(); S.view.tab = 'q'; render();
     toast(`U krijuan ${qs.length} pyetje dhe ${kpF.length} pjesë kryesore. Kontrolloji dhe kliko “Ruaj”.`);
   } catch (e) { S.busy = false; render(); const m = String(e.message || e);
-    toast(/ANTHROPIC_API_KEY/.test(m) ? 'Gjenerimi automatik nuk është aktiv ende. Përdor “Pa pagesë: ngjit pyetjet” më poshtë.' : 'Gjenerimi dështoi: ' + m); }
+    toast(/ANTHROPIC_API_KEY/.test(m) ? 'Gjenerimi automatik nuk është aktiv ende. Përdor “Ngjit pyetjet” më poshtë.' : 'Gjenerimi dështoi: ' + m); }
 }
 function importPrompt(D) {
   const n = +D.count || 15;
